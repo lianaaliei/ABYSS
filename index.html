@@ -265,3 +265,80 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
         </div>
       </div>
     </section>
+
+    <!-- LAYERS -->
+    <section class="screen" id="s-layers" aria-label="Layers" hidden>
+      <div class="screen__head">
+        <p class="label label--teal" id="l-region">Region</p>
+        <h2>Ocean Layers Overview</h2>
+        <p class="sub">Species lists come from OBIS records within ±3° of the region centre, filtered by depth.</p>
+      </div>
+      <div class="chips" id="zchips" role="toolbar" aria-label="Depth zones"></div>
+      <div class="grid2" id="zones"></div>
+    </section>
+
+    <!-- EXPEDITIONS -->
+    <section class="screen" id="s-exp" aria-label="Expeditions" hidden>
+      <div class="screen__head">
+        <p class="label label--teal">Expeditions</p>
+        <h2>Survey regions</h2>
+        <p class="sub">Live conditions at each centre point. Tap a region to make it the current region for Layers.</p>
+      </div>
+      <div class="card">
+        <p class="label">Custom location</p>
+        <div class="row" style="margin-top:10px;align-items:flex-end;gap:8px">
+          <label class="field"><span>Latitude</span><input id="c-lat" inputmode="decimal" placeholder="e.g. 36.6" /></label>
+          <label class="field"><span>Longitude</span><input id="c-lon" inputmode="decimal" placeholder="e.g. -122.2" /></label>
+        </div>
+        <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="c-go">Survey this point</button>
+          <button class="btn btn--ghost" id="c-geo">Use my location</button>
+        </div>
+        <p class="note" id="c-msg" style="margin-top:10px" aria-live="polite"></p>
+      </div>
+      <div class="grid3 stack" id="regions"></div>
+    </section>
+
+    <!-- DATA -->
+    <section class="screen" id="s-data" aria-label="Data" hidden>
+      <div class="screen__head">
+        <p class="label label--teal">Data</p>
+        <h2>Visual Clarity</h2>
+        <p class="sub">Compare every survey region side by side. The current region is highlighted.</p>
+      </div>
+      <div class="card">
+        <div class="chips" id="mchips" role="toolbar" aria-label="Metric" style="margin:0;padding:0"></div>
+        <div class="hbars" id="hbars"></div>
+        <p class="note" id="hbars-note" style="margin-top:12px"></p>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <p class="label">Historical Logs</p>
+          <h3 style="margin:8px 0 4px" id="hl-head">—</h3>
+          <p class="sub" id="hl-sub">OBIS occurrence records span this period.</p>
+          <div class="yrbar"></div>
+          <div class="yr"><span id="hl-a">—</span><span id="hl-b">—</span></div>
+          <div class="figs" style="margin-top:14px;grid-template-columns:1fr 1fr" id="hl-figs">
+            <div class="fig"><b data-k="records">—</b><span>Records</span></div>
+            <div class="fig"><b data-k="taxa">—</b><span>Taxa</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <p class="label">Species lookup</p>
+          <h3 style="margin:8px 0 12px">Search any species</h3>
+          <div class="search">
+            <input id="q" placeholder="e.g. Dumbo octopus or Grimpoteuthis" aria-label="Species name" autocomplete="off" />
+            <button class="btn" id="qbtn">Search</button>
+          </div>
+          <p class="note" style="margin-top:10px">Common names are matched through Wikipedia, then looked up in OBIS by scientific name.</p>
+          <div id="qres" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="card">
+        <p class="label">Sources</p>
+        <a class="src" href="https://open-meteo.com" target="_blank" rel="noopener"><b>Open-Meteo<small>Marine forecast: sea temperature, waves, currents</small></b><span class="coords">open-meteo.com</span></a>
+        <a class="src" href="https://obis.org" target="_blank" rel="noopener"><b>OBIS<small>Ocean Biodiversity Information System: species records</small></b><span class="coords">obis.org</span></a>
+        <a class="src" href="https://www.wikipedia.org" target="_blank" rel="noopener"><b>Wikipedia<small>Species descriptions and photos</small></b><span class="coords">wikipedia.org</span></a>
+      </div>
+    </section>
+  </main>
