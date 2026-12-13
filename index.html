@@ -342,3 +342,76 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
       </div>
     </section>
   </main>
+
+  <nav class="tabbar" role="tablist" aria-label="Screens">
+    <button class="tab" role="tab" data-tab="home" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Home</button>
+    <button class="tab" role="tab" data-tab="layers" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 4.5 9-4.5"/></svg>Layers</button>
+    <button class="tab" role="tab" data-tab="exp" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>Expeditions</button>
+    <button class="tab" role="tab" data-tab="data" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Data</button>
+  </nav>
+
+  <div class="sheet-wrap" id="sheet" hidden>
+    <div class="sheet-bg" data-close></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+      <div class="grab"></div>
+      <div class="row row--between" style="margin-bottom:10px"><p class="label label--teal">Species detail</p><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div id="sh-body"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div hidden aria-hidden="true">
+    <img id="img-turtle" src="turtle.jpg" alt="A sea turtle gliding through sunlit blue water" />
+    <img id="img-jelly" src="jelly.jpg" alt="A translucent deep-sea jellyfish glowing in black water" />
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var el = function (tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  var num = function (n) { return typeof n === "number" ? n.toLocaleString("en-US") : "—"; };
+  var compact = function (n) {
+    if (typeof n !== "number") return "—";
+    if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(0) + "k";
+    return String(n);
+  };
+  var one = function (v, u) { return typeof v === "number" ? v.toFixed(1) + u : "—"; };
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs) { var n = document.createElementNS(SVGNS, tag); for (var k in attrs) n.setAttribute(k, attrs[k]); return n; }
+
+  /* ---------- data model ---------- */
+  var REGIONS = [
+    { id: "mariana", name: "Mariana Trench", lat: 11.35, lon: 142.2, note: "Deepest point on Earth, 10,935 m at Challenger Deep." },
+    { id: "gbr", name: "Great Barrier Reef", lat: -18.3, lon: 147.7, note: "The largest coral reef system, mostly shallower than 100 m." },
+    { id: "gom", name: "Gulf of Mexico", lat: 25, lon: -90, note: "Warm semi-enclosed basin reaching about 4,400 m in Sigsbee Deep." },
+    { id: "persian", name: "Persian Gulf", lat: 27, lon: 51.5, note: "Shallow and hypersaline, averaging roughly 50 m deep." },
+    { id: "caspian", name: "Caspian Sea", lat: 41, lon: 51, note: "Landlocked and brackish: marine forecasts and records are sparse here." },
+    { id: "redsea", name: "Red Sea", lat: 20, lon: 38.5, note: "Narrow rift basin with warm, very saline deep water near 21 °C." },
+    { id: "med", name: "Mediterranean", lat: 35, lon: 18, note: "Nearly enclosed sea, about 5,100 m at its deepest in the Ionian." },
+    { id: "arabian", name: "Arabian Sea", lat: 16, lon: 65, note: "Monsoon-driven, with one of the ocean's largest oxygen minimum zones." },
+    { id: "natl", name: "North Atlantic", lat: 45, lon: -30, note: "Open ocean over the Mid-Atlantic Ridge; source of deep water formation." },
+    { id: "southern", name: "Southern Ocean", lat: -60, lon: 0, note: "Cold, storm-driven water circling Antarctica." },
+    { id: "monterey", name: "Monterey Bay", lat: 36.8, lon: -122, note: "A submarine canyon brings 3,600 m depths close to shore." },
+    { id: "arctic", name: "Arctic Ocean", lat: 80, lon: 0, note: "Ice-covered for much of the year; wave data often unavailable." }
+  ];
+  var ZONES = [
+    { id: "epi", name: "Epipelagic", d1: 0, d2: 200, light: "Sunlit", temp: "−2 to 30 °C, set by latitude", desc: "The sunlit layer, where virtually all photosynthesis happens. Phytoplankton, reef life, tuna, turtles and most fisheries live here.", photo: "img-turtle" },
+    { id: "meso", name: "Mesopelagic", d1: 200, d2: 1000, light: "Twilight", temp: "About 20 °C falling to 4 °C", desc: "The twilight zone. Too dim for photosynthesis, it holds the deep scattering layer of lanternfish and krill that rises to feed at night.", photo: null },
+    { id: "bathy", name: "Bathypelagic", d1: 1000, d2: 4000, light: "No sunlight", temp: "About 4 °C", desc: "The midnight zone. The only light is made by animals: anglerfish, gulper eels, vampire squid and siphonophores. Pressure passes 400 atmospheres.", photo: "img-jelly" },
+    { id: "abysso", name: "Abyssopelagic", d1: 4000, d2: 6000, light: "Total darkness", temp: "About 0 to 3 °C", desc: "The abyss covers most of the sea floor as vast sediment plains. Life is sparse, slow and fed by marine snow drifting from above.", photo: null },
+    { id: "hado", name: "Hadopelagic", d1: 6000, d2: 11000, light: "Total darkness", temp: "About 1 to 2.5 °C", desc: "Only the trenches. Pressure reaches 1,100 atmospheres; amphipods, snailfish and holothurians are the typical residents.", photo: null }
+  ];
+
+  var state = {
+    tab: "home",
+    region: REGIONS[10],
+    zone: "all",
+    metric: "sst",
+    live: true,
+    updated: null,
+    stats: null, statsErr: false,
+    marine: {}, marineErr: {},
+    counts: {}, checklist: {}, checklistErr: {}
+  };
