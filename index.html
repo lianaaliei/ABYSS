@@ -415,3 +415,95 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     marine: {}, marineErr: {},
     counts: {}, checklist: {}, checklistErr: {}
   };
+
+  /* ---------- fetch helpers ---------- */
+  function get(url, timeout) {
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, timeout || 15000);
+    return fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .finally(function () { clearTimeout(t); });
+  }
+  function box(r) {
+    var la1 = Math.max(-89.9, r.lat - 3), la2 = Math.min(89.9, r.lat + 3);
+    var lo1 = Math.max(-179.9, r.lon - 3), lo2 = Math.min(179.9, r.lon + 3);
+    return "POLYGON((" + lo1 + " " + la1 + "," + lo2 + " " + la1 + "," + lo2 + " " + la2 + "," + lo1 + " " + la2 + "," + lo1 + " " + la1 + "))";
+  }
+  function marineURL(r) {
+    return "https://marine-api.open-meteo.com/v1/marine?latitude=" + r.lat + "&longitude=" + r.lon +
+      "&current=sea_surface_temperature,wave_height,ocean_current_velocity,ocean_current_direction" +
+      "&hourly=sea_surface_temperature,wave_height&forecast_days=2&timezone=auto";
+  }
+  function checklistURL(r, d1, d2) {
+    var u = "https://api.obis.org/v3/checklist?geometry=" + encodeURIComponent(box(r)) + "&size=20";
+    if (d1 != null) u += "&startdepth=" + d1 + "&enddepth=" + d2;
+    return u;
+  }
+
+  /* ---------- loading ---------- */
+  var busy = false;
+  function loadAll(force) {
+    if (busy) return Promise.resolve();
+    busy = true;
+    $("#refresh").classList.add("spin");
+    var jobs = [loadStats(), loadMarine(state.region), loadRegionSpecies(state.region), loadZones(state.region)];
+    REGIONS.forEach(function (r) { if (r.id !== state.region.id) jobs.push(loadMarine(r, true), loadRegionSpecies(r, true)); });
+    return Promise.all(jobs.map(function (p) { return p.catch(function () {}); })).then(function () {
+      state.updated = new Date();
+      busy = false;
+      $("#refresh").classList.remove("spin");
+      renderAll();
+    });
+  }
+  function loadStats() {
+    if (state.stats && !navigator.onLine) return Promise.resolve();
+    return get("https://api.obis.org/v3/statistics").then(function (d) { state.stats = d; state.statsErr = false; })
+      .catch(function () { state.statsErr = !state.stats; });
+  }
+  function loadMarine(r, quiet) {
+    return get(marineURL(r)).then(function (d) { state.marine[r.id] = d; state.marineErr[r.id] = false; })
+      .catch(function () { if (!state.marine[r.id]) state.marineErr[r.id] = true; if (!quiet) throw 0; });
+  }
+  function loadRegionSpecies(r, quiet) {
+    return get(checklistURL(r)).then(function (d) {
+      state.counts[r.id] = d.total;
+      state.checklist[r.id + "|all"] = d.results || [];
+      state.checklistErr[r.id + "|all"] = false;
+    }).catch(function () {
+      if (state.counts[r.id] == null) { state.counts[r.id] = null; state.checklistErr[r.id + "|all"] = true; }
+      if (!quiet) throw 0;
+    });
+  }
+  function loadZones(r) {
+    return Promise.all(ZONES.map(function (z) {
+      var key = r.id + "|" + z.id;
+      return get(checklistURL(r, z.d1, z.d2)).then(function (d) {
+        state.checklist[key] = d.results || [];
+        state.checklist[key + "|total"] = d.total;
+        state.checklistErr[key] = false;
+      }).catch(function () { if (!state.checklist[key]) state.checklistErr[key] = true; });
+    }));
+  }
+
+  /* ---------- small charts ---------- */
+  function sparkline(values, w, h) {
+    var s = svg("svg", { viewBox: "0 0 " + w + " " + h, class: "spark", "aria-hidden": "true", preserveAspectRatio: "none" });
+    var v = (values || []).filter(function (x) { return typeof x === "number"; });
+    if (v.length < 2) { s.appendChild(svg("line", { x1: 1, y1: h / 2, x2: w - 1, y2: h / 2, stroke: "rgba(150,220,235,.25)", "stroke-width": "1.5", "stroke-dasharray": "3 4" })); return s; }
+    var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rng = mx - mn || 1;
+    var pts = v.map(function (y, i) { return [1 + i * (w - 2) / (v.length - 1), h - 2 - ((y - mn) / rng) * (h - 4)]; });
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+    var area = svg("path", { d: d + " L" + (w - 1) + " " + h + " L1 " + h + " Z", fill: "rgba(46,230,214,.14)" });
+    s.appendChild(area);
+    s.appendChild(svg("path", { d: d, fill: "none", stroke: "var(--teal)", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    var last = pts[pts.length - 1];
+    s.appendChild(svg("circle", { cx: last[0], cy: last[1], r: 2.2, fill: "var(--cyan)" }));
+    return s;
+  }
+  function trendTag(values) {
+    var v = (values || []).filter(function (x) { return typeof x === "number"; });
+    if (v.length < 4) return { txt: "No trend data", cls: "tag tag--mut" };
+    var d = v[v.length - 1] - v[0];
+    if (Math.abs(d) < 0.4) return { txt: "Stable", cls: "tag" };
+    return d > 0 ? { txt: "Warming " + d.toFixed(1) + " °C", cls: "tag tag--warn" } : { txt: "Cooling " + Math.abs(d).toFixed(1) + " °C", cls: "tag tag--mut" };
+  }
