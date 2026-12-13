@@ -170,3 +170,98 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
 .src:first-of-type{border-top:0}
 .src b{flex:1;font-weight:600}
 .src small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+
+/* tab bar */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;width:min(448px,calc(100% - 24px));height:var(--tabh);display:grid;grid-template-columns:repeat(4,1fr);padding:6px;border-radius:26px;border:1px solid var(--line2);background:rgba(10,17,28,.78);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:20px;color:var(--mut2);font-size:12px;font-weight:600}
+.tab svg{width:22px;height:22px}
+.tab[aria-selected="true"]{color:var(--teal);background:var(--teal-dim)}
+
+/* sheet */
+.sheet-wrap{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet-wrap[hidden]{display:none}
+.sheet-bg{position:absolute;inset:0;background:rgba(2,4,8,.7);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.sheet{position:relative;width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:var(--bg2);border:1px solid var(--line2);border-bottom:0;border-radius:28px 28px 0 0;padding:10px 18px calc(28px + env(safe-area-inset-bottom));animation:up .3s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px}
+.sheet__photo{width:100%;aspect-ratio:16/10;border-radius:var(--r);overflow:hidden;background:radial-gradient(circle at 30% 30%,rgba(46,230,214,.2),transparent 60%),var(--card2);display:grid;place-items:center;color:var(--mut);font-size:13px;margin-bottom:14px;position:relative}
+.sheet__photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sheet h2 i{font-weight:600}
+.sheet section{margin-top:18px}
+.mapsvg{width:100%;height:auto;display:block;border-radius:var(--r-s);border:1px solid var(--line);background:#07101b;margin-top:8px}
+.hist{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + 26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);font-size:13px;font-weight:600;padding:10px 16px;border-radius:var(--pill);opacity:0;pointer-events:none;transition:opacity .25s;max-width:calc(100% - 40px);text-align:center}
+.toast.show{opacity:1}
+.offline-bar{display:none;align-items:center;gap:10px;font-size:13px;color:var(--bad);border:1px solid rgba(255,107,122,.3);background:#1e0f14;padding:10px 14px;border-radius:var(--r-s)}
+.offline-bar.show{display:flex}
+.grid2{display:flex;flex-direction:column;gap:14px}
+
+@media (min-width:900px){
+  .app{max-width:1120px;padding-left:28px;padding-right:28px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
+  .hero{min-height:420px}
+  .hero h1{font-size:52px}
+  .figs{grid-template-columns:repeat(4,1fr);max-width:720px}
+  .chips{margin:0;padding-left:2px}
+  .tabbar{width:440px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="wordmark">ABYS<span>S</span></div>
+    <div class="top__sp"></div>
+    <span class="upd" id="upd">Loading…</span>
+    <button class="iconbtn" id="refresh" aria-label="Refresh data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
+    <span class="live" id="livechip"><i></i><span>Live</span></span>
+  </header>
+
+  <main>
+    <p class="offline-bar" id="offline" role="status">You're offline. Showing the last data loaded. <button class="btn btn--ghost" id="offline-retry" style="min-height:34px;margin-left:auto">Retry</button></p>
+
+    <!-- HOME -->
+    <section class="screen" id="s-home" aria-label="Home">
+      <div class="card card--photo hero">
+        <img class="bg" src="hero.jpg" alt="A deep ocean trench fading into darkness" />
+        <div class="in">
+          <p class="label label--teal">Global ocean record · OBIS</p>
+          <h1>Transforming complex ocean data.</h1>
+          <div class="figs" id="gstats">
+            <div class="fig"><b data-k="records">—</b><span>Records</span></div>
+            <div class="fig"><b data-k="species">—</b><span>Species</span></div>
+            <div class="fig"><b data-k="datasets">—</b><span>Datasets</span></div>
+            <div class="fig"><b data-k="years">—</b><span>Year range</span></div>
+          </div>
+          <div id="gstats-err"></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="stack">
+          <div class="card">
+            <button class="toggle" id="livetoggle" role="switch" aria-checked="true">
+              <span class="toggle__txt"><b>Live Data Stream Active</b><small id="livesub">Refreshing every 15 minutes</small></span>
+              <span class="switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="card">
+            <div class="row row--between"><p class="label">Current region</p><button class="label label--teal" data-go="exp" style="min-height:32px">Change</button></div>
+            <h3 id="h-region" style="margin:6px 0 4px">—</h3>
+            <p class="coords" id="h-coords"></p>
+            <div id="h-status" style="margin-top:8px"></div>
+          </div>
+        </div>
+        <div class="card" style="background:#0a1a20">
+          <p class="label">Ocean layers</p>
+          <h2 style="margin:8px 0 10px">Dive deeper into the data</h2>
+          <p class="sub">Five depth zones, from sunlit shallows to 11 km trenches, each with the species actually recorded there in your region.</p>
+          <div class="row" style="margin-top:16px;gap:8px;flex-wrap:wrap">
+            <button class="btn" data-go="layers">Explore</button>
+            <button class="btn btn--ghost" data-go="data">Compare regions</button>
+          </div>
+        </div>
+      </div>
+    </section>
