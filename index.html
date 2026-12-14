@@ -852,3 +852,93 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
   function closeSheet() { $("#sheet").hidden = true; document.body.style.overflow = ""; }
   Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (n) { n.addEventListener("click", closeSheet); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
+
+  /* search */
+  function search() {
+    var q = $("#q").value.trim();
+    var out = $("#qres"); out.innerHTML = "";
+    if (!q) return;
+    out.appendChild(el("p", "skel"));
+    wiki(q).then(function (w) {
+      if (!w) throw new Error("none");
+      var sci = w.sci || w.title || q;
+      out.innerHTML = "";
+      var b = el("button", "sp"); b.type = "button";
+      var n = el("div", "sp__n"); n.appendChild(el("i", null, sci));
+      n.appendChild(el("small", null, w.title !== sci ? "Wikipedia: " + w.title : "Open the full record"));
+      b.appendChild(n); b.appendChild(el("span", "sp__c", "Open"));
+      b.addEventListener("click", function () { openSpecies(sci, null); });
+      out.appendChild(b);
+      openSpecies(sci, null);
+    }).catch(function () {
+      out.innerHTML = "";
+      var b = el("button", "sp"); b.type = "button";
+      var n = el("div", "sp__n"); n.appendChild(el("i", null, q)); n.appendChild(el("small", null, "No Wikipedia match — searching OBIS directly"));
+      b.appendChild(n); b.appendChild(el("span", "sp__c", "Open"));
+      b.addEventListener("click", function () { openSpecies(q, null); });
+      out.appendChild(b);
+      openSpecies(q, null);
+    });
+  }
+  $("#qbtn").addEventListener("click", search);
+  $("#q").addEventListener("keydown", function (e) { if (e.key === "Enter") search(); });
+
+  /* custom location */
+  function customRegion(lat, lon, label) {
+    var r = { id: "custom", name: label || "Custom point", lat: lat, lon: lon, note: "A point you chose. Species come from a ±3° box around it." };
+    var i = REGIONS.map(function (x) { return x.id; }).indexOf("custom");
+    if (i >= 0) REGIONS[i] = r; else REGIONS.push(r);
+    delete state.marine.custom; delete state.counts.custom;
+    ZONES.forEach(function (z) { delete state.checklist["custom|" + z.id]; });
+    setRegion(r);
+  }
+  /* snap a point to the nearest grid cell with marine data */
+  function snapToSea(la, lo) {
+    var cands = [[la, lo]];
+    [0.5, 1, 2, 3].forEach(function (s) {
+      [[s, 0], [-s, 0], [0, s], [0, -s], [s, s], [s, -s], [-s, s], [-s, -s]].forEach(function (o) {
+        var a = la + o[0], b = lo + o[1];
+        if (a > -89 && a < 89) cands.push([+a.toFixed(3), +(((b + 540) % 360) - 180).toFixed(3)]);
+      });
+    });
+    var u = "https://marine-api.open-meteo.com/v1/marine?latitude=" + cands.map(function (c) { return c[0]; }).join(",") +
+      "&longitude=" + cands.map(function (c) { return c[1]; }).join(",") + "&current=sea_surface_temperature&forecast_days=1";
+    return get(u, 20000).then(function (d) {
+      var arr = Array.isArray(d) ? d : [d];
+      for (var i = 0; i < arr.length; i++) {
+        var c = arr[i] && arr[i].current;
+        if (c && typeof c.sea_surface_temperature === "number") return { lat: cands[i][0], lon: cands[i][1], snapped: i > 0 };
+      }
+      return null;
+    });
+  }
+  function surveyPoint(la, lo, label) {
+    var msg = $("#c-msg");
+    msg.textContent = "Finding the nearest sea near " + fmtCoord(la, lo) + "…";
+    snapToSea(la, lo).then(function (p) {
+      if (!p) { msg.textContent = "No ocean data here — pick a point at sea."; return; }
+      customRegion(p.lat, p.lon, label);
+      msg.textContent = p.snapped ? "Snapped to the nearest sea at " + fmtCoord(p.lat, p.lon) + "." : "Current region set to " + fmtCoord(p.lat, p.lon) + ".";
+    }).catch(function () {
+      msg.textContent = "Couldn't reach data source — try again.";
+    });
+  }
+  $("#c-go").addEventListener("click", function () {
+    var la = parseFloat($("#c-lat").value), lo = parseFloat($("#c-lon").value);
+    if (isNaN(la) || isNaN(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) {
+      $("#c-msg").textContent = "Enter a latitude between -90 and 90 and a longitude between -180 and 180.";
+      return;
+    }
+    surveyPoint(la, lo);
+  });
+  [$("#c-lat"), $("#c-lon")].forEach(function (i) { i.addEventListener("keydown", function (e) { if (e.key === "Enter") $("#c-go").click(); }); });
+  $("#c-geo").addEventListener("click", function () {
+    var msg = $("#c-msg");
+    if (!navigator.geolocation) { msg.textContent = "This device has no location service."; return; }
+    msg.textContent = "Finding your location…";
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var la = Math.round(p.coords.latitude * 100) / 100, lo = Math.round(p.coords.longitude * 100) / 100;
+      $("#c-lat").value = la; $("#c-lon").value = lo;
+      surveyPoint(la, lo, "Near me");
+    }, function () { msg.textContent = "Location permission denied — enter a latitude and longitude instead."; }, { timeout: 10000 });
+  });
