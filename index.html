@@ -507,3 +507,79 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     if (Math.abs(d) < 0.4) return { txt: "Stable", cls: "tag" };
     return d > 0 ? { txt: "Warming " + d.toFixed(1) + " °C", cls: "tag tag--warn" } : { txt: "Cooling " + Math.abs(d).toFixed(1) + " °C", cls: "tag tag--mut" };
   }
+
+  /* ---------- render ---------- */
+  function renderAll() { renderTop(); renderHome(); renderLayers(); renderRegions(); renderData(); }
+
+  function renderTop() {
+    var u = $("#upd");
+    if (state.updated) {
+      var t = state.updated;
+      u.textContent = "Updated " + String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    } else u.textContent = busy ? "Loading…" : "—";
+    var chip = $("#livechip");
+    chip.className = "live" + (!navigator.onLine ? " is-off" : state.live ? "" : " is-paused");
+    $("span:last-child", chip).textContent = !navigator.onLine ? "Offline" : state.live ? "Live" : "Paused";
+    $("#offline").classList.toggle("show", !navigator.onLine);
+  }
+
+  function renderHome() {
+    var s = state.stats, map = { records: s && s.records, species: s && s.species, datasets: s && s.datasets };
+    ["records", "species", "datasets"].forEach(function (k) {
+      $('#gstats [data-k="' + k + '"]').textContent = compact(map[k]);
+    });
+    $('#gstats [data-k="years"]').textContent = s && s.yearrange ? s.yearrange[0] + "–" + s.yearrange[1] : "—";
+    var e = $("#gstats-err"); e.textContent = "";
+    if (state.statsErr) e.appendChild(errBox("Couldn't reach OBIS — retry", function () { loadStats().then(renderAll); }));
+
+    $("#h-region").textContent = state.region.name;
+    $("#h-coords").textContent = fmtCoord(state.region.lat, state.region.lon);
+    var box = $("#h-status"); box.innerHTML = "";
+    var d = state.marine[state.region.id];
+    if (!d) {
+      box.appendChild(state.marineErr[state.region.id]
+        ? errBox("Couldn't reach Open-Meteo — retry", function () { loadMarine(state.region).catch(function () {}).then(renderAll); })
+        : el("p", "skel"));
+    } else {
+      var c = d.current || {}, hourly = (d.hourly && d.hourly.sea_surface_temperature) || [];
+      box.appendChild(statusRow("Sea surface", "Temperature now", one(c.sea_surface_temperature, " °C"), hourly, true));
+      box.appendChild(statusRow("Waves", "Significant height", one(c.wave_height, " m"), (d.hourly && d.hourly.wave_height) || [], false));
+      box.appendChild(statusRow("Current", "Surface flow", one(c.ocean_current_velocity, " km/h"), null, false));
+      if (c.sea_surface_temperature == null && c.wave_height == null) {
+        box.appendChild(el("p", "note", "No ocean data here — pick a point at sea."));
+      }
+    }
+  }
+  function statusRow(name, sub, val, series, trend) {
+    var row = el("div", "status");
+    var n = el("div", "status__name"); n.appendChild(el("b", null, name)); n.appendChild(el("small", null, sub)); row.appendChild(n);
+    if (series) row.appendChild(sparkline(series.slice(0, 48), 72, 26));
+    if (trend) { var t = trendTag(series); var tag = el("span", t.cls, t.txt); row.appendChild(tag); }
+    row.appendChild(el("span", "status__val", val));
+    return row;
+  }
+  function errBox(msg, retry) {
+    var b = el("p", "err"); b.appendChild(el("span", null, msg));
+    var btn = el("button", null, "Retry"); btn.type = "button"; btn.addEventListener("click", retry); b.appendChild(btn);
+    return b;
+  }
+  function fmtCoord(lat, lon) {
+    return Math.abs(lat).toFixed(2) + "° " + (lat >= 0 ? "N" : "S") + ", " + Math.abs(lon).toFixed(2) + "° " + (lon >= 0 ? "E" : "W");
+  }
+
+  /* layers */
+  function renderChips() {
+    var wrap = $("#zchips"); wrap.innerHTML = "";
+    var items = [{ id: "all", name: "All Zones", r: "" }].concat(ZONES.map(function (z) { return { id: z.id, name: z.name, r: z.d1 + "–" + z.d2 + " m" }; }));
+    items.forEach(function (it) {
+      var b = el("button", "chip"); b.type = "button";
+      b.setAttribute("aria-pressed", String(state.zone === it.id));
+      b.appendChild(document.createTextNode(it.name));
+      if (it.r) b.appendChild(el("small", null, it.r));
+      b.addEventListener("click", function () { state.zone = it.id; renderLayers(); });
+      wrap.appendChild(b);
+    });
+  }
+  function renderLayers() {
+    $("#l-region").textContent = state.region.name;
+    renderChips();
