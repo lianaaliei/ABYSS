@@ -667,3 +667,86 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     if (r.id === state.region.id) head.appendChild(el("span", "tag", "Current"));
     card.appendChild(head);
     card.appendChild(el("p", "sub", r.note));
+
+    var d = state.marine[r.id], c = (d && d.current) || {};
+    var m = el("div", "metrics");
+    [["b-sst", one(c.sea_surface_temperature, "°"), "Sea temp"], ["b-w", one(c.wave_height, " m"), "Waves"], ["b-c", one(c.ocean_current_velocity, ""), "km/h flow"]].forEach(function (x) {
+      var n = el("div", "metric"); n.appendChild(el("b", null, d ? x[1] : "…")); n.appendChild(el("span", null, x[2])); m.appendChild(n);
+    });
+    card.appendChild(m);
+
+    var foot = el("div", "region__foot");
+    var series = (d && d.hourly && d.hourly.sea_surface_temperature || []).slice(0, 48);
+    foot.appendChild(sparkline(series, 160, 34));
+    var cnt = state.counts[r.id];
+    foot.appendChild(el("span", "status__val", typeof cnt === "number" ? num(cnt) : "—"));
+    foot.appendChild(el("span", "coords", "taxa"));
+    card.appendChild(foot);
+
+    if (d && c.sea_surface_temperature == null && c.wave_height == null) {
+      card.appendChild(el("p", "note", "No ocean data here — this point is not at sea."));
+    } else if (!d && state.marineErr[r.id]) {
+      card.appendChild(errBox("Couldn't reach Open-Meteo — retry", function () { loadMarine(r, true).catch(function () {}).then(renderAll); }));
+    } else {
+      var t = trendTag(series);
+      var row = el("div", "row"); row.style.marginTop = "10px";
+      row.appendChild(el("span", t.cls, t.txt));
+      row.appendChild(el("span", "coords", "48 h sea surface temperature"));
+      card.appendChild(row);
+    }
+    function pick() { setRegion(r); }
+    card.addEventListener("click", pick);
+    card.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    return card;
+  }
+  function setRegion(r) {
+    state.region = r;
+    ZONES.forEach(function (z) { delete state.checklist[r.id + "|" + z.id]; });
+    renderAll();
+    toast(r.name + " is now the current region");
+    loadMarine(r, true).catch(function () {});
+    loadRegionSpecies(r, true).catch(function () {});
+    loadZones(r).then(renderAll);
+  }
+
+  /* data */
+  var METRICS = [
+    { id: "sst", name: "Sea temp", unit: "°C", get: function (r) { var c = state.marine[r.id] && state.marine[r.id].current; return c ? c.sea_surface_temperature : null; }, fmt: function (v) { return v.toFixed(1) + "°"; } },
+    { id: "wave", name: "Waves", unit: "m", get: function (r) { var c = state.marine[r.id] && state.marine[r.id].current; return c ? c.wave_height : null; }, fmt: function (v) { return v.toFixed(2) + " m"; } },
+    { id: "cur", name: "Current", unit: "km/h", get: function (r) { var c = state.marine[r.id] && state.marine[r.id].current; return c ? c.ocean_current_velocity : null; }, fmt: function (v) { return v.toFixed(1); } },
+    { id: "sp", name: "Taxa", unit: "records", get: function (r) { return state.counts[r.id]; }, fmt: function (v) { return num(v); } }
+  ];
+  function renderData() {
+    var wrap = $("#mchips"); wrap.innerHTML = "";
+    METRICS.forEach(function (m) {
+      var b = el("button", "chip", m.name); b.type = "button";
+      b.setAttribute("aria-pressed", String(state.metric === m.id));
+      b.addEventListener("click", function () { state.metric = m.id; renderData(); });
+      wrap.appendChild(b);
+    });
+    var M = METRICS.filter(function (m) { return m.id === state.metric; })[0];
+    var rows = REGIONS.map(function (r) { return { r: r, v: M.get(r) }; });
+    var vals = rows.map(function (x) { return x.v; }).filter(function (v) { return typeof v === "number"; });
+    var mx = vals.length ? Math.max.apply(null, vals) : 1, mn = Math.min.apply(null, vals.concat([0]));
+    var host = $("#hbars"); host.innerHTML = "";
+    rows.sort(function (a, b) { return (b.v == null ? -Infinity : b.v) - (a.v == null ? -Infinity : a.v); });
+    rows.forEach(function (x) {
+      var row = el("div", "hbar" + (x.r.id === state.region.id ? " is-cur" : ""));
+      row.appendChild(el("span", "hbar__n", x.r.name));
+      var t = el("div", "hbar__t"), i = el("i");
+      i.style.width = typeof x.v === "number" ? Math.max(1, ((x.v - mn) / ((mx - mn) || 1)) * 100) + "%" : "0%";
+      t.appendChild(i); row.appendChild(t);
+      row.appendChild(el("span", "hbar__v", typeof x.v === "number" ? M.fmt(x.v) : "—"));
+      host.appendChild(row);
+    });
+    $("#hbars-note").textContent = vals.length
+      ? M.name + " across " + vals.length + " of " + REGIONS.length + " regions, in " + M.unit + ". Bars with no value have no data at that point."
+      : "Waiting for data.";
+
+    var s = state.stats;
+    $("#hl-head").textContent = s && s.yearrange ? s.yearrange[0] + " – " + s.yearrange[1] : "—";
+    $("#hl-a").textContent = s && s.yearrange ? "Earliest record " + s.yearrange[0] : "—";
+    $("#hl-b").textContent = s && s.yearrange ? "Latest " + s.yearrange[1] : "—";
+    $('#hl-figs [data-k="records"]').textContent = compact(s && s.records);
+    $('#hl-figs [data-k="taxa"]').textContent = compact(s && s.taxa);
+  }
