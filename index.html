@@ -750,3 +750,105 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     $('#hl-figs [data-k="records"]').textContent = compact(s && s.records);
     $('#hl-figs [data-k="taxa"]').textContent = compact(s && s.taxa);
   }
+
+  /* Wikipedia lookup: the query endpoint answers 200 even for missing pages */
+  var wikiCache = {};
+  function wiki(title) {
+    if (wikiCache[title] !== undefined) return Promise.resolve(wikiCache[title]);
+    var u = "https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cpageimages&exintro=1&redirects=1&pithumbsize=640&format=json&formatversion=2&origin=*&titles=" + encodeURIComponent(title);
+    return get(u).then(function (d) {
+      var p = d && d.query && d.query.pages && d.query.pages[0];
+      if (!p || p.missing || !p.extract) { wikiCache[title] = null; return null; }
+      var doc = new DOMParser().parseFromString(p.extract, "text/html");
+      var text = (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+      if (!text || /may refer to/.test(text)) { wikiCache[title] = null; return null; }
+      var it = doc.querySelector("p i");
+      var sci = it ? it.textContent.trim() : "";
+      if (!/^[A-Z][a-z]+( [a-z\-]+)?$/.test(sci)) sci = "";
+      if (text.length > 900) text = text.slice(0, 900).replace(/\s+\S*$/, "") + "…";
+      var w = { title: p.title, extract: text, thumb: p.thumbnail && p.thumbnail.source, sci: sci };
+      wikiCache[title] = w; return w;
+    });
+  }
+
+  /* species sheet */
+  function openSpecies(name, meta) {
+    if (!name) return;
+    var sheet = $("#sheet"), body = $("#sh-body");
+    sheet.hidden = false; document.body.style.overflow = "hidden";
+    body.innerHTML = "";
+    var photo = el("div", "sheet__photo"); photo.appendChild(el("span", null, "Loading photo…")); body.appendChild(photo);
+    var h = el("h2"); h.id = "sh-title"; h.appendChild(el("i", null, name)); body.appendChild(h);
+    var meta1 = el("p", "coords"); meta1.textContent = meta ? [meta.taxonRank, meta.phylum, meta.class, meta.family].filter(Boolean).join(" · ") : "";
+    body.appendChild(meta1);
+    var ex = el("p", "sub"); ex.style.marginTop = "10px"; ex.textContent = "Looking up description…"; body.appendChild(ex);
+    var occBox = el("section"); body.appendChild(occBox);
+    occBox.appendChild(el("p", "label", "Occurrences")); occBox.appendChild(el("p", "skel"));
+
+    wiki(name).then(function (w) {
+      if (!w) throw new Error("none");
+      ex.textContent = w.extract;
+      photo.innerHTML = "";
+      if (w.thumb) {
+        var img = el("img"); img.alt = name; img.src = w.thumb;
+        img.addEventListener("error", function () { photo.innerHTML = ""; photo.appendChild(el("span", null, "No photo available")); });
+        photo.appendChild(img);
+      } else photo.appendChild(el("span", null, "No photo available"));
+    }).catch(function () {
+      ex.textContent = "No Wikipedia description found for this name.";
+      photo.innerHTML = ""; photo.appendChild(el("span", null, "No photo available"));
+    });
+
+    get("https://api.obis.org/v3/occurrence?scientificname=" + encodeURIComponent(name) + "&size=50").then(function (d) {
+      occBox.innerHTML = "";
+      var rs = d.results || [];
+      var head = el("div", "row row--between");
+      head.appendChild(el("p", "label", "Occurrences"));
+      head.appendChild(el("span", "coords", num(d.total) + " records in OBIS"));
+      occBox.appendChild(head);
+      if (!rs.length) { occBox.appendChild(el("p", "note", "No mapped occurrences returned.")); return; }
+      occBox.appendChild(dotMap(rs));
+      occBox.appendChild(el("p", "note", "Sample of up to 50 records, plotted on an equirectangular grid."));
+      var depths = rs.map(function (o) { return o.depth; }).filter(function (v) { return typeof v === "number"; });
+      var hsec = el("section");
+      hsec.appendChild(el("p", "label", "Depth of records"));
+      if (!depths.length) hsec.appendChild(el("p", "note", "No depth recorded in this sample."));
+      else hsec.appendChild(depthHist(depths));
+      occBox.appendChild(hsec);
+      var years = rs.map(function (o) { return o.date_year; }).filter(Boolean);
+      if (years.length) occBox.appendChild(el("p", "note", "Sampled records span " + Math.min.apply(null, years) + " to " + Math.max.apply(null, years) + "."));
+    }).catch(function () {
+      occBox.innerHTML = "";
+      occBox.appendChild(errBox("Couldn't reach OBIS — retry", function () { openSpecies(name, meta); }));
+    });
+  }
+  function dotMap(rs) {
+    var W = 360, H = 180;
+    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "mapsvg", role: "img", "aria-label": "World map of sampled occurrence locations" });
+    for (var x = 60; x < W; x += 60) s.appendChild(svg("line", { x1: x, y1: 0, x2: x, y2: H, stroke: "rgba(150,220,235,.09)", "stroke-width": "1" }));
+    for (var y = 30; y < H; y += 30) s.appendChild(svg("line", { x1: 0, y1: y, x2: W, y2: y, stroke: "rgba(150,220,235,.09)", "stroke-width": "1" }));
+    s.appendChild(svg("line", { x1: 0, y1: H / 2, x2: W, y2: H / 2, stroke: "rgba(150,220,235,.22)", "stroke-width": "1" }));
+    rs.forEach(function (o) {
+      var la = o.decimalLatitude, lo = o.decimalLongitude;
+      if (typeof la !== "number" || typeof lo !== "number") return;
+      s.appendChild(svg("circle", { cx: (lo + 180) / 360 * W, cy: (90 - la) / 180 * H, r: 2.6, fill: "var(--teal)", "fill-opacity": ".8" }));
+    });
+    return s;
+  }
+  function depthHist(depths) {
+    var bands = [[0, 200, "0–200 m"], [200, 1000, "200–1,000 m"], [1000, 4000, "1,000–4,000 m"], [4000, 6000, "4,000–6,000 m"], [6000, 11000, "6,000 m+"]];
+    var counts = bands.map(function (b) { return depths.filter(function (d) { return d >= b[0] && d < b[1]; }).length; });
+    var mx = Math.max.apply(null, counts) || 1;
+    var wrap = el("div", "hist");
+    bands.forEach(function (b, i) {
+      var row = el("div", "hbar");
+      row.appendChild(el("span", "hbar__n", b[2]));
+      var t = el("div", "hbar__t"), f = el("i"); f.style.width = (counts[i] / mx * 100) + "%"; t.appendChild(f); row.appendChild(t);
+      row.appendChild(el("span", "hbar__v", String(counts[i])));
+      wrap.appendChild(row);
+    });
+    return wrap;
+  }
+  function closeSheet() { $("#sheet").hidden = true; document.body.style.overflow = ""; }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (n) { n.addEventListener("click", closeSheet); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
