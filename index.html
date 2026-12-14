@@ -583,3 +583,87 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
   function renderLayers() {
     $("#l-region").textContent = state.region.name;
     renderChips();
+    var host = $("#zones"); host.innerHTML = "";
+    ZONES.filter(function (z) { return state.zone === "all" || state.zone === z.id; }).forEach(function (z) {
+      host.appendChild(zoneCard(z));
+    });
+  }
+  function zoneCard(z) {
+    var card = el("article", "card" + (z.photo ? " card--photo" : " zone__nophoto"));
+    if (z.photo) {
+      card.classList.add("zone__top");
+      var src = document.getElementById(z.photo);
+      if (src) { var img = src.cloneNode(false); img.removeAttribute("id"); img.className = "bg"; card.appendChild(img); }
+      var cap = el("div", "in");
+      cap.appendChild(el("p", "label label--teal", "Zone"));
+      cap.appendChild(el("h3", null, z.name));
+      cap.appendChild(el("p", "zone__depth", z.d1.toLocaleString() + "–" + z.d2.toLocaleString() + " m"));
+      card.appendChild(cap);
+    }
+    var body = el("div", "zone__body");
+    if (!z.photo) {
+      body.appendChild(el("p", "label label--teal", "Zone"));
+      body.appendChild(el("h3", null, z.name));
+      body.appendChild(el("p", "zone__depth", z.d1.toLocaleString() + "–" + z.d2.toLocaleString() + " m"));
+    }
+    var bar = el("div", "bar-depth"); var fill = el("i");
+    fill.style.left = (z.d1 / 11000 * 100) + "%"; fill.style.width = Math.max(2, (z.d2 - z.d1) / 11000 * 100) + "%";
+    bar.appendChild(fill); body.appendChild(bar);
+    var dl = el("dl", "zone__meta");
+    [["Light", z.light], ["Temperature", z.temp], ["Pressure", ("~" + (Math.round(z.d2 / 10) + 1).toLocaleString("en-US") + " atm at base")]].forEach(function (p) {
+      var d = el("div"); d.appendChild(el("dt", null, p[0])); d.appendChild(el("dd", null, p[1])); dl.appendChild(d);
+    });
+    body.appendChild(dl);
+    body.appendChild(el("p", "sub", z.desc));
+
+    var key = state.region.id + "|" + z.id;
+    var head = el("div", "row row--between"); head.style.marginTop = "14px";
+    head.appendChild(el("p", "label", "Recorded here"));
+    var tot = state.checklist[key + "|total"];
+    head.appendChild(el("span", "coords", typeof tot === "number" ? num(tot) + " taxa" : ""));
+    body.appendChild(head);
+
+    var list = state.checklist[key];
+    if (!list) {
+      if (state.checklistErr[key]) body.appendChild(errBox("Couldn't reach OBIS — retry", function () { loadZones(state.region).then(renderAll); }));
+      else { body.appendChild(el("p", "skel")); body.appendChild(el("p", "skel")); }
+    } else if (!list.length) {
+      body.appendChild(el("p", "note", "No records in OBIS for this depth band near " + state.region.name + "."));
+    } else {
+      var ul = el("ul", "splist");
+      list.slice(0, 8).forEach(function (sp) {
+        var li = el("li");
+        var b = el("button", "sp"); b.type = "button";
+        var n = el("div", "sp__n");
+        n.appendChild(el("i", null, sp.scientificName || "Unnamed taxon"));
+        n.appendChild(el("small", null, [sp.taxonRank, sp.class || sp.phylum, sp.family].filter(Boolean).join(" · ")));
+        b.appendChild(n);
+        b.appendChild(el("span", "sp__c", num(sp.records)));
+        var chev = svg("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "aria-hidden": "true" });
+        chev.appendChild(svg("path", { d: "m9 5 7 7-7 7" })); b.appendChild(chev);
+        b.addEventListener("click", function () { openSpecies(sp.scientificName, sp); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      body.appendChild(ul);
+    }
+    card.appendChild(body);
+    return card;
+  }
+
+  /* expeditions */
+  function renderRegions() {
+    var host = $("#regions"); host.innerHTML = "";
+    REGIONS.forEach(function (r) { host.appendChild(regionCard(r)); });
+  }
+  function regionCard(r) {
+    var card = el("article", "card region" + (r.id === state.region.id ? " is-current" : ""));
+    card.tabIndex = 0; card.setAttribute("role", "button");
+    card.setAttribute("aria-label", "Select " + r.name + " as the current region");
+    var head = el("div", "row row--between");
+    var left = el("div");
+    left.appendChild(el("h3", null, r.name));
+    left.appendChild(el("p", "coords", fmtCoord(r.lat, r.lon)));
+    head.appendChild(left);
+    if (r.id === state.region.id) head.appendChild(el("span", "tag", "Current"));
+    card.appendChild(head);
+    card.appendChild(el("p", "sub", r.note));
