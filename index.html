@@ -942,3 +942,61 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
       surveyPoint(la, lo, "Near me");
     }, function () { msg.textContent = "Location permission denied — enter a latitude and longitude instead."; }, { timeout: 10000 });
   });
+
+  /* tabs */
+  var SCREENS = { home: "#s-home", layers: "#s-layers", exp: "#s-exp", data: "#s-data" };
+  function go(tab) {
+    state.tab = tab;
+    for (var k in SCREENS) $(SCREENS[k]).hidden = k !== tab;
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
+      b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+    });
+    window.scrollTo(0, 0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.addEventListener("click", function () { go(b.dataset.tab); }); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (b) { b.addEventListener("click", function () { go(b.dataset.go); }); });
+
+  /* live toggle, refresh, timers */
+  var timer = null;
+  function schedule() {
+    if (timer) clearInterval(timer);
+    if (state.live) timer = setInterval(function () { if (navigator.onLine) loadAll(); }, 15 * 60 * 1000);
+  }
+  $("#livetoggle").addEventListener("click", function () {
+    state.live = !state.live;
+    this.setAttribute("aria-checked", String(state.live));
+    $(".toggle__txt b", this).textContent = state.live ? "Live Data Stream Active" : "Live Data Stream Paused";
+    $("#livesub").textContent = state.live ? "Refreshing every 15 minutes" : "Auto refresh off — pull to refresh manually";
+    schedule(); renderTop();
+  });
+  $("#refresh").addEventListener("click", function () { loadAll(true); toast("Refreshing…"); });
+  $("#offline-retry").addEventListener("click", function () { loadAll(true); });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && state.live && navigator.onLine) loadAll();
+  });
+  window.addEventListener("online", function () { renderTop(); loadAll(); });
+  window.addEventListener("offline", renderTop);
+
+  var toastT = null;
+  function toast(msg) {
+    var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    if (toastT) clearTimeout(toastT);
+    toastT = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+
+  /* pull to refresh */
+  var startY = 0, pulling = false;
+  window.addEventListener("touchstart", function (e) { if (window.scrollY <= 0) { startY = e.touches[0].clientY; pulling = true; } }, { passive: true });
+  window.addEventListener("touchmove", function (e) {
+    if (!pulling) return;
+    if (e.touches[0].clientY - startY > 90) { pulling = false; loadAll(true); toast("Refreshing…"); }
+  }, { passive: true });
+  window.addEventListener("touchend", function () { pulling = false; }, { passive: true });
+
+  renderAll();
+  schedule();
+  loadAll();
+})();
+</script>
+</body>
+</html>
