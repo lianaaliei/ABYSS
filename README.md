@@ -50,3 +50,54 @@ Species lists come from OBIS records within ±3° of the region centre, filtered
 - **Mobile-first design**, with safe-area support and 44 px touch targets
 - **Private:** no accounts, no tracking, no cookies
 - **Single file:** the whole app lives in `index.html`
+
+---
+
+## 🚀 Run it locally
+
+No build step and no dependencies.
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+Opening `index.html` directly also works. Serving over HTTP is recommended so "Use my location" works.
+
+---
+
+## 🌐 Deploy for free
+
+The app is fully static, so any static host works.
+
+**GitHub Pages**
+1. Create a public repository and upload all files in this folder.
+2. Go to **Settings → Pages**, choose *Deploy from a branch*, branch `main`, folder `/ (root)`.
+3. The site goes live at `https://<username>.github.io/<repo-name>/`.
+
+**Netlify or Cloudflare Pages:** drag and drop the folder, no settings needed.
+
+---
+
+## 🗂 Project structure
+
+```
+index.html    the whole app: layout, styles and script
+hero.jpg      home screen image
+turtle.jpg    sunlit zone image
+jelly.jpg     deep zone image
+```
+
+To add a survey region, add an entry with `id`, `name`, `lat`, `lon` and `note` to the regions list in `index.html`.
+
+**Tech stack:** HTML, CSS and vanilla JavaScript · SVG charts. No frameworks and no external libraries.
+
+---
+
+## 📚 Data sources
+
+- [Open-Meteo Marine](https://open-meteo.com): sea temperature, waves and currents
+- [OBIS](https://obis.org): Ocean Biodiversity Information System, species occurrence records
+- [Wikipedia](https://www.wikipedia.org): species descriptions and photos (CC BY-SA)
+
+> ⚠️ Species lists reflect where records exist, not every species that lives there. Marine forecasts are model data.
