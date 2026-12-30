@@ -530,7 +530,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     });
     $('#gstats [data-k="years"]').textContent = s && s.yearrange ? s.yearrange[0] + "–" + s.yearrange[1] : "—";
     var e = $("#gstats-err"); e.textContent = "";
-    if (state.statsErr) e.appendChild(errBox("Couldn't reach OBIS — retry", function () { loadStats().then(renderAll); }));
+    if (state.statsErr) e.appendChild(errBox("Couldn't reach OBIS, retry", function () { loadStats().then(renderAll); }));
 
     $("#h-region").textContent = state.region.name;
     $("#h-coords").textContent = fmtCoord(state.region.lat, state.region.lon);
@@ -538,7 +538,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     var d = state.marine[state.region.id];
     if (!d) {
       box.appendChild(state.marineErr[state.region.id]
-        ? errBox("Couldn't reach Open-Meteo — retry", function () { loadMarine(state.region).catch(function () {}).then(renderAll); })
+        ? errBox("Couldn't reach Open-Meteo, retry", function () { loadMarine(state.region).catch(function () {}).then(renderAll); })
         : el("p", "skel"));
     } else {
       var c = d.current || {}, hourly = (d.hourly && d.hourly.sea_surface_temperature) || [];
@@ -546,7 +546,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
       box.appendChild(statusRow("Waves", "Significant height", one(c.wave_height, " m"), (d.hourly && d.hourly.wave_height) || [], false));
       box.appendChild(statusRow("Current", "Surface flow", one(c.ocean_current_velocity, " km/h"), null, false));
       if (c.sea_surface_temperature == null && c.wave_height == null) {
-        box.appendChild(el("p", "note", "No ocean data here — pick a point at sea."));
+        box.appendChild(el("p", "note", "No ocean data here, pick a point at sea."));
       }
     }
   }
@@ -625,7 +625,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
 
     var list = state.checklist[key];
     if (!list) {
-      if (state.checklistErr[key]) body.appendChild(errBox("Couldn't reach OBIS — retry", function () { loadZones(state.region).then(renderAll); }));
+      if (state.checklistErr[key]) body.appendChild(errBox("Couldn't reach OBIS, retry", function () { loadZones(state.region).then(renderAll); }));
       else { body.appendChild(el("p", "skel")); body.appendChild(el("p", "skel")); }
     } else if (!list.length) {
       body.appendChild(el("p", "note", "No records in OBIS for this depth band near " + state.region.name + "."));
@@ -684,9 +684,9 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     card.appendChild(foot);
 
     if (d && c.sea_surface_temperature == null && c.wave_height == null) {
-      card.appendChild(el("p", "note", "No ocean data here — this point is not at sea."));
+      card.appendChild(el("p", "note", "No ocean data here, this point is not at sea."));
     } else if (!d && state.marineErr[r.id]) {
-      card.appendChild(errBox("Couldn't reach Open-Meteo — retry", function () { loadMarine(r, true).catch(function () {}).then(renderAll); }));
+      card.appendChild(errBox("Couldn't reach Open-Meteo, retry", function () { loadMarine(r, true).catch(function () {}).then(renderAll); }));
     } else {
       var t = trendTag(series);
       var row = el("div", "row"); row.style.marginTop = "10px";
@@ -819,7 +819,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
       if (years.length) occBox.appendChild(el("p", "note", "Sampled records span " + Math.min.apply(null, years) + " to " + Math.max.apply(null, years) + "."));
     }).catch(function () {
       occBox.innerHTML = "";
-      occBox.appendChild(errBox("Couldn't reach OBIS — retry", function () { openSpecies(name, meta); }));
+      occBox.appendChild(errBox("Couldn't reach OBIS, retry", function () { openSpecies(name, meta); }));
     });
   }
   function dotMap(rs) {
@@ -873,7 +873,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     }).catch(function () {
       out.innerHTML = "";
       var b = el("button", "sp"); b.type = "button";
-      var n = el("div", "sp__n"); n.appendChild(el("i", null, q)); n.appendChild(el("small", null, "No Wikipedia match — searching OBIS directly"));
+      var n = el("div", "sp__n"); n.appendChild(el("i", null, q)); n.appendChild(el("small", null, "No Wikipedia match · searching OBIS directly"));
       b.appendChild(n); b.appendChild(el("span", "sp__c", "Open"));
       b.addEventListener("click", function () { openSpecies(q, null); });
       out.appendChild(b);
@@ -916,11 +916,11 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     var msg = $("#c-msg");
     msg.textContent = "Finding the nearest sea near " + fmtCoord(la, lo) + "…";
     snapToSea(la, lo).then(function (p) {
-      if (!p) { msg.textContent = "No ocean data here — pick a point at sea."; return; }
+      if (!p) { msg.textContent = "No ocean data here, pick a point at sea."; return; }
       customRegion(p.lat, p.lon, label);
       msg.textContent = p.snapped ? "Snapped to the nearest sea at " + fmtCoord(p.lat, p.lon) + "." : "Current region set to " + fmtCoord(p.lat, p.lon) + ".";
     }).catch(function () {
-      msg.textContent = "Couldn't reach data source — try again.";
+      msg.textContent = "Couldn't reach data source, try again.";
     });
   }
   $("#c-go").addEventListener("click", function () {
@@ -940,7 +940,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
       var la = Math.round(p.coords.latitude * 100) / 100, lo = Math.round(p.coords.longitude * 100) / 100;
       $("#c-lat").value = la; $("#c-lon").value = lo;
       surveyPoint(la, lo, "Near me");
-    }, function () { msg.textContent = "Location permission denied — enter a latitude and longitude instead."; }, { timeout: 10000 });
+    }, function () { msg.textContent = "Location permission denied · enter a latitude and longitude instead."; }, { timeout: 10000 });
   });
 
   /* tabs */
@@ -966,7 +966,7 @@ h3{font-size:18px;line-height:1.2;font-weight:600}
     state.live = !state.live;
     this.setAttribute("aria-checked", String(state.live));
     $(".toggle__txt b", this).textContent = state.live ? "Live Data Stream Active" : "Live Data Stream Paused";
-    $("#livesub").textContent = state.live ? "Refreshing every 15 minutes" : "Auto refresh off — pull to refresh manually";
+    $("#livesub").textContent = state.live ? "Refreshing every 15 minutes" : "Auto refresh off · pull to refresh manually";
     schedule(); renderTop();
   });
   $("#refresh").addEventListener("click", function () { loadAll(true); toast("Refreshing…"); });
