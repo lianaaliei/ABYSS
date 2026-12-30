@@ -1,4 +1,4 @@
-# 🌊 ABYSS
+# ABYSS
 
 **Ocean Atlas: live sea conditions and real species records, from sunlit shallows to 11 km trenches.**
 
@@ -8,14 +8,14 @@ ABYSS turns complex open ocean data into a clean, mobile-first atlas. Pick a reg
 
 ---
 
-## 📱 Screens
+## Screens
 
-### 🏠 Home
+### Home
 - Global ocean record from OBIS: total records, species, datasets and year range
 - **Live Data Stream** that refreshes every 15 minutes, with a pause toggle
 - Live conditions for the current region
 
-### 🌊 Layers
+### Layers
 Five depth zones, each with its light, temperature and the species recorded there in your region:
 
 | Zone | Depth | Light |
@@ -28,21 +28,21 @@ Five depth zones, each with its light, temperature and the species recorded ther
 
 Species lists come from OBIS records within ±3° of the region centre, filtered by depth.
 
-### 🧭 Expeditions
+### Expeditions
 - Survey regions around the world, from the Mariana Trench and the Great Barrier Reef to Monterey Bay and the Arctic Ocean, each with live conditions
 - **Custom location:** survey any latitude and longitude, or use your own location; points on land snap to the nearest sea cell with marine data
 
-### 📊 Data
+### Data
 - Compare every survey region side by side by sea temperature, waves, current and number of taxa
 - Historical logs showing the period OBIS records span
 
-### 🔎 Species
+### Species
 - Search any species by common or scientific name
 - Species sheet with a Wikipedia description and photo, a world map of OBIS records and a depth histogram
 
 ---
 
-## ✨ Features
+## Features
 
 - **Live data** from Open-Meteo Marine and OBIS on every load
 - **Pull to refresh** and automatic refresh every 15 minutes
@@ -53,7 +53,7 @@ Species lists come from OBIS records within ±3° of the region centre, filtered
 
 ---
 
-## 🚀 Run it locally
+## Run it locally
 
 No build step and no dependencies.
 
@@ -66,7 +66,7 @@ Opening `index.html` directly also works. Serving over HTTP is recommended so "U
 
 ---
 
-## 🌐 Deploy for free
+## Deploy for free
 
 The app is fully static, so any static host works.
 
@@ -79,7 +79,7 @@ The app is fully static, so any static host works.
 
 ---
 
-## 🗂 Project structure
+## Project structure
 
 ```
 index.html    the whole app: layout, styles and script
@@ -94,7 +94,7 @@ To add a survey region, add an entry with `id`, `name`, `lat`, `lon` and `note` 
 
 ---
 
-## 📚 Data sources
+## Data sources
 
 - [Open-Meteo Marine](https://open-meteo.com): sea temperature, waves and currents
 - [OBIS](https://obis.org): Ocean Biodiversity Information System, species occurrence records
